@@ -236,7 +236,13 @@ jobs:
         # and waits for a human to approve the version with 2FA. That is not a
         # failure of this workflow, so poll for a while, then report which state
         # the registry is actually in instead of a bare 404.
-        if: steps.guard.outputs.skip != 'true'
+        #
+        # Skip when publish did not run at all: on a workflow_dispatch this step
+        # used to poll for three minutes for a version nothing had published.
+        if: >-
+          steps.guard.outputs.skip != 'true' &&
+          steps.publish.outcome != 'skipped' &&
+          steps.publish.outcome != ''
         run: |
           set -euo pipefail
           name=$(node -p "require('./package.json').name")
