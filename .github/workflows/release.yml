@@ -68,6 +68,14 @@ jobs:
             console.log("npm " + v + " satisfies >= 11.15.0");
           ' "$v"
 
+      - name: Install the dependencies the preflights import
+        # @noble/post-quantum is a devDependency and the differential oracle: both
+        # `npm test` (test/property.test.js) and scripts/noble-differential.cjs load
+        # it with a dynamic import. Without this step a tag run dies at the first
+        # preflight with ERR_MODULE_NOT_FOUND, because the release workflow never
+        # installed anything -- a tag push had been broken since that test landed.
+        run: npm ci --no-audit --no-fund
+
       - name: Resolve package identity
         id: pkg
         run: |
