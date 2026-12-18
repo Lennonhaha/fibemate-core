@@ -123,8 +123,8 @@ jobs:
         # Replaces the old `npm whoami` gate. With trusted publishing there is no
         # token to validate, so the risk inverts: what must hold is that the job
         # can request an id-token at all, and that no stale _authToken is sitting
-        # in .npmrc to make npm authenticate as some other identity and skip the
-        # trusted-publisher exchange.
+        # in an npm config file to make npm authenticate as some other identity
+        # and skip the trusted-publisher exchange.
         if: steps.guard.outputs.skip != 'true'
         run: |
           set -euo pipefail
@@ -139,16 +139,11 @@ jobs:
           done
           [ "$missing" -eq 0 ] || exit 1
 
-          if [ -f .npmrc ]; then
-            echo '--- .npmrc ---'
-            sed -E 's/(_authToken=).*/\1<redacted>/' .npmrc
-            if grep -Eq '^[[:space:]]*(//[^[:space:]]*:)?_authToken[[:space:]]*=' .npmrc; then
-              echo '::error::.npmrc carries an _authToken; trusted publishing needs a token-free .npmrc'
-              exit 1
-            fi
-          else
-            echo 'no .npmrc in the workspace (expected: no stored credential)'
-          fi
+          # Workspace and user-level config both matter: npm reads ~/.npmrc by
+          # default, so a token there is likelier to hijack the publish than one
+          # in the workspace. The self-test plants the cases this must reject.
+          node scripts/check-npmrc-clean.cjs --self-test
+          node scripts/check-npmrc-clean.cjs
 
       - name: Preflight — the reference tests pass
         if: steps.guard.outputs.skip != 'true'
