@@ -7,13 +7,19 @@ name: release
 # id-token, which is why this is a workflow and not a documented `npm publish`
 # command. A tag is the only human decision; everything after it is mechanical.
 #
-# Usage:
-#   git tag v0.1.0 && git push origin v0.1.0
+# Authentication is npm trusted publishing (OIDC): the registry trusts the
+# (repository, workflow) pair Lennonhaha/fibemate-core + release.yml. There is no
+# long-lived token in this file, in repository secrets, or in .npmrc.
 #
-# Required repository secret: NPM_TOKEN — an npm automation token that may
-# publish `fibemate-core`. The workflow fails before packing anything if the
-# credential does not authenticate, so a bad token surfaces at the guard rather
-# than after a tag is already public.
+# Usage:
+#   git tag v0.1.2 && git push origin v0.1.2
+#
+# `workflow_dispatch` is a preflight lane: it runs every check and stops before
+# publishing, so a manual run can never mint a version.
+#
+# Prerequisites (registry-side state, not secrets):
+#   - trusted publisher bound to Lennonhaha/fibemate-core + release.yml
+#   - npm >= 11.5.1 on the runner; this workflow pins 11.21.3 and asserts >= 11.15.0
 
 on:
   push:
@@ -39,7 +45,28 @@ jobs:
       - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
         with:
           node-version: '22'
-          registry-url: 'https://registry.npmjs.org'
+          # No `registry-url`: setup-node would write
+          # `//registry.npmjs.org/:_authToken=${NODE_AUTH_TOKEN}` into .npmrc, which is
+          # exactly the token placeholder trusted publishing must not have.
+
+      - name: Pin npm for trusted publishing
+        # Trusted publishing landed in npm 11.5.1 and the image's bundled npm is
+        # older. Without a capable CLI the publish step does not fall back to a
+        # token here — it fails with a 401 that looks like a permissions problem.
+        run: |
+          set -euo pipefail
+          npm install -g npm@11.21.3 --no-audit --no-fund
+          v=$(npm --version)
+          node -e '
+            const v = process.argv[1];
+            const [a, b, c] = v.split(".").map(Number);
+            const ok = a > 11 || (a === 11 && (b > 15 || (b === 15 && c >= 0)));
+            if (!ok) {
+              console.error("::error::npm " + v + " is below 11.15.0 (trusted publishing floor is 11.5.1)");
+              process.exit(1);
+            }
+            console.log("npm " + v + " satisfies >= 11.15.0");
+          ' "$v"
 
       - name: Resolve package identity
         id: pkg
@@ -70,8 +97,6 @@ jobs:
 
       - name: Skip when this exact version is already on the registry
         id: guard
-        env:
-          NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
         run: |
           set +e
           name=$(node -p "require('./package.json').name")
@@ -86,27 +111,35 @@ jobs:
             echo "skip=false" >> "$GITHUB_OUTPUT"
           fi
 
-      - name: Verify the registry credential identifies a publisher
-        # Runs before anything is packed. An expired, revoked or wrong-account
-        # token answers 401 here; without this step the first place it surfaces
-        # is `npm publish`, after the tag already exists.
+      - name: Preflight — OIDC is available and nothing on disk holds a credential
+        # Replaces the old `npm whoami` gate. With trusted publishing there is no
+        # token to validate, so the risk inverts: what must hold is that the job
+        # can request an id-token at all, and that no stale _authToken is sitting
+        # in .npmrc to make npm authenticate as some other identity and skip the
+        # trusted-publisher exchange.
         if: steps.guard.outputs.skip != 'true'
-        env:
-          NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
-          EXPECTED_NPM_USER: lennonhaha
         run: |
           set -euo pipefail
-          if [ -z "${NODE_AUTH_TOKEN:-}" ]; then
-            echo "::error::NPM_TOKEN is empty — set it in repository secrets"
-            exit 1
-          fi
-          who=$(npm whoami)
-          echo "registry identity: $who (expected: $EXPECTED_NPM_USER, compared case-insensitively)"
-          who_lc=$(printf '%s' "$who" | tr '[:upper:]' '[:lower:]')
-          exp_lc=$(printf '%s' "$EXPECTED_NPM_USER" | tr '[:upper:]' '[:lower:]')
-          if [ "$who_lc" != "$exp_lc" ]; then
-            echo "::error::token authenticates as '$who', not '$EXPECTED_NPM_USER'; refusing to publish under the wrong account"
-            exit 1
+          missing=0
+          for v in ACTIONS_ID_TOKEN_REQUEST_URL ACTIONS_ID_TOKEN_REQUEST_TOKEN; do
+            if [ -z "${!v:-}" ]; then
+              echo "::error::$v is empty — the job needs permissions: id-token: write"
+              missing=1
+            else
+              echo "$v: present"
+            fi
+          done
+          [ "$missing" -eq 0 ] || exit 1
+
+          if [ -f .npmrc ]; then
+            echo '--- .npmrc ---'
+            sed -E 's/(_authToken=).*/\1<redacted>/' .npmrc
+            if grep -Eq '^[[:space:]]*(//[^[:space:]]*:)?_authToken[[:space:]]*=' .npmrc; then
+              echo '::error::.npmrc carries an _authToken; trusted publishing needs a token-free .npmrc'
+              exit 1
+            fi
+          else
+            echo 'no .npmrc in the workspace (expected: no stored credential)'
           fi
 
       - name: Preflight — the reference tests pass
@@ -173,10 +206,14 @@ jobs:
         if: steps.guard.outputs.skip != 'true'
         run: node scripts/noble-differential.cjs
       - name: Publish with provenance
+        # Tag push only. `workflow_dispatch` exists to run the preflights above;
+        # without this condition a manual run would publish whatever version the
+        # checked-out branch happens to carry, with no tag naming it.
         id: publish
-        if: steps.guard.outputs.skip != 'true'
-        env:
-          NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
+        if: >-
+          steps.guard.outputs.skip != 'true' &&
+          github.event_name == 'push' &&
+          startsWith(github.ref, 'refs/tags/v')
         run: npm publish --provenance --access public
 
       - name: Confirm the registry sees the release
