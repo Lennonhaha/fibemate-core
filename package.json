@@ -1,6 +1,6 @@
 {
   "name": "fibemate-core",
-  "version": "0.1.1",
+  "version": "0.1.2",
   "description": "FIBEMATE post-quantum crypto core — ML-KEM-768 (FIPS 203) pure-JS reference implementation",
   "type": "commonjs",
   "author": "刘天赫 <research@fibemate.net>",
