@@ -14,6 +14,7 @@ const MODES = {
   test: {
     paths: ['test'],
     command: ['--test'],
+    files: ['test'],
   },
   'test:mutation': {
     paths: ['scripts/mutation-check.cjs'],
@@ -44,6 +45,16 @@ function missing(paths) {
   return paths.filter((rel) => !fs.existsSync(path.join(ROOT, rel)));
 }
 
+function collectTestFiles(dir) {
+  const out = [];
+  for (const entry of fs.readdirSync(path.join(ROOT, dir), { withFileTypes: true })) {
+    const rel = path.join(dir, entry.name);
+    if (entry.isDirectory()) out.push(...collectTestFiles(rel));
+    else if (entry.name.endsWith('.test.js')) out.push(rel);
+  }
+  return out.sort();
+}
+
 function failNotShipped(mode, absent) {
   console.error(`[${pkg.name}] Tests are not shipped in the npm package.`);
   console.error(`Requested script: ${mode}`);
@@ -57,7 +68,7 @@ function failNotShipped(mode, absent) {
 const mode = process.argv[2] || 'test';
 const spec = MODES[mode];
 if (!spec) {
-  console.error(`[${pkg.name}] unknown test-guard mode: ${mode}`);
+  console.error(`[${pkg.name}] unknown guard-run mode: ${mode}`);
   process.exit(2);
 }
 
@@ -78,7 +89,9 @@ if (spec.c8) {
     stdio: 'inherit',
   });
 } else {
-  result = spawnSync(process.execPath, spec.command, {
+  const args = spec.command.slice();
+  for (const dir of spec.files || []) args.push(...collectTestFiles(dir));
+  result = spawnSync(process.execPath, args, {
     cwd: ROOT,
     stdio: 'inherit',
   });

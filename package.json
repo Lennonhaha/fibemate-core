@@ -18,13 +18,13 @@
     "README.md",
     "LICENSE",
     "examples/minimal-chat.js",
-    "test-guard.cjs"
+    "guard-run.cjs"
   ],
   "scripts": {
-    "test": "node test-guard.cjs test",
-    "test:mutation": "node test-guard.cjs test:mutation",
-    "test:coverage": "node test-guard.cjs test:coverage",
-    "preflight": "node test-guard.cjs preflight"
+    "test": "node guard-run.cjs test",
+    "test:mutation": "node guard-run.cjs test:mutation",
+    "test:coverage": "node guard-run.cjs test:coverage",
+    "preflight": "node guard-run.cjs preflight"
   },
   "keywords": [
     "pqc",
