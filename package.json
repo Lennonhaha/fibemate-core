@@ -17,13 +17,14 @@
     "src/kem/params.js",
     "README.md",
     "LICENSE",
-    "examples/minimal-chat.js"
+    "examples/minimal-chat.js",
+    "guard-run.cjs"
   ],
   "scripts": {
-    "test": "node --test",
-    "test:mutation": "node scripts/mutation-check.cjs",
-    "test:coverage": "c8 --all --include=\"index.js\" --include=\"src/**/*.js\" --exclude=\"test/**\" --check-coverage --lines 90 --functions 90 --branches 80 --reporter=text node --test",
-    "preflight": "node scripts/noble-differential.cjs"
+    "test": "node guard-run.cjs test",
+    "test:mutation": "node guard-run.cjs test:mutation",
+    "test:coverage": "node guard-run.cjs test:coverage",
+    "preflight": "node guard-run.cjs preflight"
   },
   "keywords": [
     "pqc",

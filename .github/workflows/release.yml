@@ -170,6 +170,10 @@ jobs:
           done
           echo "contents ok: $(wc -l < /tmp/entries.txt) entries"
 
+      - name: Preflight — unpacked tarball fails clearly when tests are absent
+        if: steps.guard.outputs.skip != 'true'
+        run: node scripts/verify-packed-tarball.cjs --dir . --expect clear-fail
+
       - name: Preflight — install the tarball and run a KEM round trip
         # The package is CommonJS on purpose (dual-use with a plain <script>
         # include), so this checks require(), not import().
