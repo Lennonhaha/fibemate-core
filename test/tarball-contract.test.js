@@ -7,6 +7,7 @@ const path = require('node:path');
 const { spawnSync } = require('node:child_process');
 
 const ROOT = path.resolve(__dirname, '..');
+const { name, version } = require(path.join(ROOT, 'package.json'));
 
 test('unpacked npm tarball fails clearly instead of reporting a false green', () => {
   const r = spawnSync(
@@ -19,5 +20,8 @@ test('unpacked npm tarball fails clearly instead of reporting a false green', ()
     0,
     'packed tarball smoke failed:\n' + (r.stdout || '') + (r.stderr || '')
   );
-  assert.match(r.stdout || '', /PACKED TARBALL OK: fibemate-core@0\.1\.2 clear-fail/);
+  assert.match(
+    r.stdout || '',
+    new RegExp('PACKED TARBALL OK: ' + name + '@' + version.replace(/\./g, '\\.') + ' clear-fail')
+  );
 });
