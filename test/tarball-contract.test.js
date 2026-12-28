@@ -20,8 +20,9 @@ test('unpacked npm tarball fails clearly instead of reporting a false green', ()
     0,
     'packed tarball smoke failed:\n' + (r.stdout || '') + (r.stderr || '')
   );
-  assert.match(
-    r.stdout || '',
-    new RegExp('PACKED TARBALL OK: ' + name + '@' + version.replace(/\./g, '\\.') + ' clear-fail')
+  const expected = 'PACKED TARBALL OK: ' + name + '@' + version + ' clear-fail';
+  assert.ok(
+    (r.stdout || '').includes(expected),
+    'expected "' + expected + '" in stdout, got: ' + (r.stdout || '')
   );
 });
