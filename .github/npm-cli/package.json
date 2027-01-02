@@ -1,0 +1,9 @@
+{
+  "name": "fibemate-core-release-npm-cli",
+  "private": true,
+  "version": "1.0.0",
+  "description": "Pinned npm CLI used by the release workflow",
+  "dependencies": {
+    "npm": "11.21.3"
+  }
+}
