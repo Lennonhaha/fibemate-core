@@ -53,9 +53,13 @@ jobs:
         # Trusted publishing landed in npm 11.5.1 and the image's bundled npm is
         # older. Without a capable CLI the publish step does not fall back to a
         # token here — it fails with a 401 that looks like a permissions problem.
+        # The CLI and its dependency tree come from the checked-in lockfile, so
+        # the install is hash-pinned (Scorecard PinnedDependencies).
+        working-directory: .github/npm-cli
         run: |
           set -euo pipefail
-          npm install -g npm@11.21.3 --no-audit --no-fund
+          npm ci --no-audit --no-fund
+          export PATH="$PWD/node_modules/.bin:$PATH"
           v=$(npm --version)
           node -e '
             const v = process.argv[1];
@@ -67,6 +71,7 @@ jobs:
             }
             console.log("npm " + v + " satisfies >= 11.15.0");
           ' "$v"
+          echo "$PWD/node_modules/.bin" >> "$GITHUB_PATH"
 
       - name: Install the dependencies the preflights import
         # @noble/post-quantum is a devDependency and the differential oracle: both
@@ -177,17 +182,47 @@ jobs:
       - name: Preflight — install the tarball and run a KEM round trip
         # The package is CommonJS on purpose (dual-use with a plain <script>
         # include), so this checks require(), not import().
+        # The consumer project and lockfile are generated from the packed
+        # tarball's sha512, then installed with `npm ci`: the install is
+        # integrity-checked instead of an unpinned `npm install`.
         if: steps.guard.outputs.skip != 'true'
         run: |
           set -euo pipefail
           name=$(node -p "require('./package.json').name")
+          version=$(node -p "require('./package.json').version")
           tarball=$(npm pack --silent | tail -n 1)
           tarball_path="$PWD/$tarball"
           trap 'rm -f "$tarball_path"' EXIT
           work=$(mktemp -d)
           cd "$work"
-          npm init -y >/dev/null
-          npm install "$tarball_path" --no-audit --no-fund
+          cp "$tarball_path" .
+          node -e '
+            const fs = require("fs");
+            const path = require("path");
+            const crypto = require("crypto");
+            const [tarball, name, version] = process.argv.slice(1);
+            const file = path.basename(tarball);
+            const integrity = "sha512-" + crypto.createHash("sha512")
+              .update(fs.readFileSync(tarball)).digest("base64");
+            const dependencies = { [name]: "file:" + file };
+            fs.writeFileSync("package.json", JSON.stringify({
+              name: "tarball-consumer",
+              version: "1.0.0",
+              private: true,
+              dependencies,
+            }, null, 2) + "\n");
+            fs.writeFileSync("package-lock.json", JSON.stringify({
+              name: "tarball-consumer",
+              version: "1.0.0",
+              lockfileVersion: 3,
+              requires: true,
+              packages: {
+                "": { name: "tarball-consumer", version: "1.0.0", dependencies },
+                ["node_modules/" + name]: { version, resolved: "file:" + file, integrity },
+              },
+            }, null, 2) + "\n");
+          ' "$tarball_path" "$name" "$version"
+          npm ci --no-audit --no-fund
           node -e "
             const kem = require('$name');
             const { publicKey, secretKey } = kem.generateKeypair();

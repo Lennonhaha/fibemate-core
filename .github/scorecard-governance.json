@@ -1,0 +1,115 @@
+{
+  "schema": "fibemate.scorecard-governance/1",
+  "repository": "Lennonhaha/fibemate-core",
+  "recorded_at": "2027-01-02",
+  "scope": "6 governance alerts; the 2 PinnedDependenciesID alerts (10, 11) are code-fix items on the P1-B branch",
+  "measurement": {
+    "observed_at": "2027-01-02",
+    "open_code_scanning_alerts": 8,
+    "governance_alerts": 6,
+    "alert_tool": "OpenSSF Scorecard v5.7.0",
+    "remote_main": "815a79bc9d56891fd2caa1c2a8beeacb7895e516",
+    "repository_created_at": "2026-10-25T12:18:07Z"
+  },
+  "policy": "Alerts are not dismissed or renamed. Each item records either a clearing condition that needs no waiver or a documented limitation awaiting explicit maintainer acceptance, with evidence. Branch protection is not relaxed to hide a finding.",
+  "items": [
+    {
+      "alert_number": 9,
+      "rule": "BranchProtectionID",
+      "scorecard_message": "score is 4: branch protection is not maximal on development and all release branches",
+      "disposition": "accepted-structural-limitation",
+      "owner": "Lennonhaha",
+      "accepted_by": null,
+      "reason": "Single-maintainer repository: no second person exists to approve changes, require CODEOWNERS review, or approve the last push. Four warnings (stale review dismissal, required approvers, CODEOWNERS review, last-push approval) describe controls that require a second reviewer or reduce protection; the repository does not relax its existing protection to hide the finding.",
+      "evidence": [
+        "GET repos/Lennonhaha/fibemate-core/branches/main/protection: enforce_admins=true, required_status_checks=['kem tests (ubuntu-latest, node 22)'], no required_pull_request_reviews block",
+        "SECURITY.md#code-review-status states the single-maintainer limitation"
+      ],
+      "acceptance_refs": [
+        "SECURITY.md#code-review-status",
+        "https://github.com/Lennonhaha/fibemate/blob/main/docs/ENGINEERING-GATES.md#alert-taxonomy-scorecard-alerts-are-not-codeql-alerts"
+      ],
+      "acceptance_status": "pending-maintainer-acceptance"
+    },
+    {
+      "alert_number": 16,
+      "rule": "CodeReviewID",
+      "scorecard_message": "score is 0: Found 0/28 approved changesets -- score normalized to 0",
+      "disposition": "accepted-structural-limitation",
+      "owner": "Lennonhaha",
+      "accepted_by": null,
+      "reason": "Single maintainer; no merged change is approved by a second person. Required CI checks run, but independent human review is not claimed. Setting an approving-review requirement would block the maintainer's own PRs.",
+      "evidence": [
+        "GitHub Code Scanning alert 16: 0/28 approved changesets",
+        "SECURITY.md#code-review-status states the single-maintainer limitation and the required gates"
+      ],
+      "acceptance_refs": [
+        "SECURITY.md#code-review-status",
+        "https://github.com/Lennonhaha/fibemate/blob/main/docs/ENGINEERING-GATES.md#alert-taxonomy-scorecard-alerts-are-not-codeql-alerts"
+      ],
+      "acceptance_status": "pending-maintainer-acceptance"
+    },
+    {
+      "alert_number": 15,
+      "rule": "MaintainedID",
+      "scorecard_message": "score is 0: project was created within the last 90 days",
+      "disposition": "clears-without-waiver",
+      "owner": "Lennonhaha",
+      "accepted_by": null,
+      "reason": "Time-based check only. Repository created_at is 2026-10-25T12:18:07Z; the 90-day window ends at 2027-01-23T12:18:07Z. No code or settings change is required.",
+      "evidence": [
+        "GET repos/Lennonhaha/fibemate-core: created_at=2026-10-25T12:18:07Z",
+        "GitHub Code Scanning alert 15: Repository was created within the last 90 days"
+      ],
+      "acceptance_refs": [],
+      "acceptance_status": "not-required"
+    },
+    {
+      "alert_number": 14,
+      "rule": "FuzzingID",
+      "scorecard_message": "score is 0: project is not fuzzed",
+      "disposition": "accepted-limitation",
+      "owner": "Lennonhaha",
+      "accepted_by": null,
+      "reason": "No fuzzer integration (OSS-Fuzz, ClusterFuzzLite, or fast-check) is configured. Deterministic KAT, ACVP and mutation gates cover specified vectors, not coverage-guided fuzzing. No fuzzing integration is claimed.",
+      "evidence": [
+        "GitHub Code Scanning alert 14: no fuzzer integrations found",
+        "No .clusterfuzzlite directory, no fast-check dependency or import in the repository"
+      ],
+      "acceptance_refs": [],
+      "acceptance_status": "pending-maintainer-acceptance"
+    },
+    {
+      "alert_number": 13,
+      "rule": "SASTID",
+      "scorecard_message": "score is 9: SAST tool detected but not run on all commits; 25 commits out of 30 are checked",
+      "disposition": "clears-with-history",
+      "owner": "Lennonhaha",
+      "accepted_by": null,
+      "reason": "CodeQL workflow first landed in commit d097469a3853fde0ee6f1b1075d1015cd0067ad6 (2026-11-21T23:09:47+08:00). Of the 30 newest commits at remote main 815a79bc, 25 are at or after that commit and 5 predate it (9c225822, 1385f0e3, 6dccc463, 866f3670, 639db43f). Once five newer main commits land, the 30-commit window no longer contains pre-CodeQL commits.",
+      "evidence": [
+        "git log -30 at 815a79bc: 25 commits from d097469..815a79bc, 5 older than d097469",
+        "GitHub Code Scanning alert 13: 25 commits out of 30 are checked with a SAST tool"
+      ],
+      "acceptance_refs": [],
+      "acceptance_status": "not-required"
+    },
+    {
+      "alert_number": 17,
+      "rule": "CIIBestPracticesID",
+      "scorecard_message": "score is 0: no effort to earn an OpenSSF best practices badge detected",
+      "disposition": "accepted-external-limitation",
+      "owner": "Lennonhaha",
+      "accepted_by": null,
+      "reason": "The OpenSSF Best Practices badge requires a maintainer-owned account and an external self-assessment on bestpractices.dev; it cannot be earned by a repository file change. No badge is claimed. The project is a single-maintainer, unfunded project (SECURITY.md#bug-bounty).",
+      "evidence": [
+        "GitHub Code Scanning alert 17: score is 0, no badge detected",
+        "SECURITY.md#bug-bounty states the project is a single-maintainer project without funding"
+      ],
+      "acceptance_refs": [
+        "SECURITY.md#bug-bounty"
+      ],
+      "acceptance_status": "pending-maintainer-acceptance"
+    }
+  ]
+}
